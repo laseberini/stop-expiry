@@ -1,6 +1,6 @@
 // Makes the app installable and usable offline. Network first, so updates show
 // up as soon as you're online; falls back to the cached copy when offline.
-const CACHE = 'stop-expiry-v1';
+const CACHE = 'stop-expiry-v2';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'google.js', 'dates.js', 'config.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
