@@ -1,7 +1,7 @@
 import * as G from './google.js';
 import { DAY, daysUntil, fmtDate, formatPeriod, formatSpan, isISODate } from './dates.js';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
 const CATEGORIES = [
   { id: 'Food', emoji: '🍎', days: 3 },
@@ -359,11 +359,27 @@ $('deleteBtn').addEventListener('click', () => {
   toast(`Deleted “${item.title}”`);
 });
 
+// Called from the Save / Delete taps. Every change syncs to Google: if the hour-long
+// sign-in has run out, renew it now, while we're still inside the tap (browsers only
+// let a page open Google's sign-in window straight from a tap), then sync.
 function changed() {
   saveItems();
   meta.dirty = true;
   saveMeta();
   render();
+  if (G.isConfigured() && !G.hasToken() && !syncing) {
+    const renewal = G.renewSilently();
+    if (renewal) {
+      renewal.then(
+        () => scheduleAutoSync(),
+        () => {
+          syncError = 'Google sign-in needed. Tap Retry.';
+          render();
+        },
+      );
+      return;
+    }
+  }
   scheduleAutoSync();
 }
 

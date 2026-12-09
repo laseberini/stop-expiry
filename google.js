@@ -53,18 +53,64 @@ function waitForGis() {
   });
 }
 
+// The Google account last used on this device, so an expired sign-in can be renewed
+// without asking again. Falls back to the email kept with an older (expired) token.
+const ACCOUNT_KEY = 'stopExpiry.account';
+export function lastAccount() {
+  try {
+    return localStorage.getItem(ACCOUNT_KEY) || JSON.parse(localStorage.getItem(TOKEN_KEY))?.email || '';
+  } catch {
+    return '';
+  }
+}
+
+// One token client for the whole session, created as soon as Google's script loads, so a
+// renewal can start straight from a tap (browsers block windows opened later than that).
+let client = null;
+let pending = null;
+function getClient() {
+  if (client || !isConfigured() || !window.google?.accounts?.oauth2) return client;
+  const settle = (fn, arg) => {
+    const p = pending;
+    pending = null;
+    p?.[fn](arg);
+  };
+  client = google.accounts.oauth2.initTokenClient({
+    client_id: clientId(),
+    scope: `${SCOPE_DRIVE} ${SCOPE_CAL}`,
+    callback: (r) => (r.error ? settle('reject', new Error(r.error_description || r.error)) : settle('resolve', r)),
+    error_callback: (err) =>
+      settle('reject', new Error(err?.type === 'popup_closed' ? 'Sign-in was cancelled.' : err?.message || 'Sign-in failed.')),
+  });
+  return client;
+}
+if (isConfigured()) waitForGis().then(getClient).catch(() => {});
+
+// Starts Google's token request right away (synchronously) and resolves once signed in.
+function requestToken(overrides) {
+  const c = getClient();
+  if (!c) return null;
+  pending?.reject(new Error('Sign-in was cancelled.'));
+  const p = new Promise((resolve, reject) => (pending = { resolve, reject }));
+  c.requestAccessToken(overrides);
+  return p.then(finishSignIn);
+}
+
 export async function signIn() {
   await waitForGis();
-  const resp = await new Promise((resolve, reject) => {
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: clientId(),
-      scope: `${SCOPE_DRIVE} ${SCOPE_CAL}`,
-      callback: (r) => (r.error ? reject(new Error(r.error_description || r.error)) : resolve(r)),
-      error_callback: (err) =>
-        reject(new Error(err?.type === 'popup_closed' ? 'Sign-in was cancelled.' : err?.message || 'Sign-in failed.')),
-    });
-    client.requestAccessToken();
-  });
+  return requestToken({});
+}
+
+// Renew an expired sign-in for the account used before, without the account picker or
+// consent screen. Call it straight from a tap: Google briefly opens and closes a window.
+// Returns null when there's nothing to renew (never signed in here, or not loaded yet).
+export function renewSilently() {
+  const hint = lastAccount();
+  if (!hint) return null;
+  return requestToken({ prompt: '', login_hint: hint });
+}
+
+async function finishSignIn(resp) {
   if (!google.accounts.oauth2.hasGrantedAllScopes(resp, SCOPE_DRIVE)) {
     throw new Error('Google Drive access is needed for backups. Please allow it when signing in.');
   }
@@ -77,6 +123,7 @@ export async function signIn() {
     const r = await api(`${DRIVE}/about?fields=user(emailAddress)`);
     const j = await r.json();
     storeToken({ ...tok, email: j.user?.emailAddress || '' });
+    if (tok.email) localStorage.setItem(ACCOUNT_KEY, tok.email);
   } catch { /* email is only cosmetic */ }
   return tok;
 }
@@ -84,6 +131,9 @@ export async function signIn() {
 export function signOut() {
   const t = tok;
   storeToken(null);
+  try {
+    localStorage.removeItem(ACCOUNT_KEY);
+  } catch { /* ignore */ }
   try {
     if (t && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(t.access_token, () => {});
   } catch { /* ignore */ }
