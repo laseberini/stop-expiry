@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="Track expiry dates and get reminded before things lapse.">
+  <title>Stop Expiry</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">
+        <img src="icons/icon.svg" alt="" width="30" height="30">
+        <h1>Stop Expiry</h1>
+      </div>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section id="summary" class="summary" aria-live="polite"></section>
+    <div id="syncBar" class="sync-bar" hidden></div>
+    <div class="search">
+      <input id="search" type="search" placeholder="Search items" autocomplete="off" aria-label="Search items">
+    </div>
+    <div id="list"></div>
+  </main>
+
+  <button id="addBtn" class="fab" type="button" aria-label="Add item">
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <dialog id="itemDialog" class="sheet" aria-labelledby="itemDialogTitle">
+    <form id="itemForm" novalidate>
+      <div class="sheet-head">
+        <h2 id="itemDialogTitle">Add item</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+      <label class="field">Name
+        <input name="title" required maxlength="120" placeholder="e.g. Passport, car licence disc" autocomplete="off">
+      </label>
+      <div class="row">
+        <label class="field">Category
+          <select name="category"></select>
+        </label>
+        <label class="field">Expiry date
+          <input name="expiryDate" type="date" required>
+        </label>
+      </div>
+      <label class="field">Remind me
+        <select name="notifyDays"></select>
+      </label>
+      <label class="field">Notes
+        <textarea name="notes" rows="2" maxlength="500" placeholder="Optional, e.g. in the home safe"></textarea>
+      </label>
+      <p id="formError" class="form-error" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" id="deleteBtn" class="btn danger" hidden>Delete</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settingsDialog" class="sheet" aria-labelledby="settingsTitle">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+      </div>
+
+      <section class="panel">
+        <h3>Google backup &amp; reminders</h3>
+        <p id="googleStatus" class="muted"></p>
+        <div class="btn-col">
+          <button type="button" id="syncBtn" class="btn primary">Connect &amp; sync</button>
+          <button type="button" id="restoreBtn" class="btn">Restore from Drive (replace this device)</button>
+          <button type="button" id="disconnectBtn" class="btn ghost">Disconnect this device</button>
+        </div>
+        <p class="hint">Sync saves a backup file to your Google Drive and keeps a “Stop Expiry” calendar up to date. Google Calendar sends the reminders, on your phone and by email, even when this app is closed.</p>
+      </section>
+
+      <section class="panel">
+        <h3>Backup file</h3>
+        <div class="btn-col">
+          <button type="button" id="exportBtn" class="btn">Download backup file</button>
+          <button type="button" id="importBtn" class="btn">Import backup file</button>
+        </div>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+        <p class="hint">Import merges items into this device. Use it for the export from the old app.</p>
+      </section>
+
+      <p class="muted small center" id="versionLine"></p>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

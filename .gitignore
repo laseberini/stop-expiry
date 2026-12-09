@@ -1,0 +1,8 @@
+node_modules/
+# Never commit keys or exported personal data
+tools/*.json
+!tools/package.json
+!tools/package-lock.json
+*service-account*
+*.key.json
+stop-expiry-backup*.json
